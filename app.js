@@ -60,6 +60,13 @@ var USERS = {
     hash: 'd4bef824b315fc6089c2ed42ff3ad5326d5fb7ac66d4ac575cb37365b9bc779e',
     defaultTab: 'dashboard',
     admin: true
+  },
+  /* Apelido do admin: "Rafael" entra na mesma conta que "Rafa". */
+  rafael: {
+    name: 'Rafael',
+    hash: 'd4bef824b315fc6089c2ed42ff3ad5326d5fb7ac66d4ac575cb37365b9bc779e',
+    defaultTab: 'dashboard',
+    admin: true
   }
 };
 
