@@ -1,0 +1,38 @@
+@startuml
+left to right direction
+
+actor "Usuário" as Usuario
+actor "Pedro" as Pedro
+actor "Gustavo" as Gustavo
+actor "Rafa" as Rafa
+
+Pedro --|> Usuario
+Gustavo --|> Usuario
+Rafa --|> Usuario
+
+rectangle "Gelo de Sabor" {
+  usecase "UC01 - Autenticar usuário" as UC01
+  usecase "UC02 - Registrar produção" as UC02
+  usecase "UC03 - Registrar venda" as UC03
+  usecase "UC04 - Consultar estoque por sabor" as UC04
+  usecase "UC05 - Gerenciar preços" as UC05
+  usecase "UC06 - Gerar relatório" as UC06
+  usecase "UC07 - Corrigir estoque" as UC07
+  usecase "UC08 - Exportar e importar dados" as UC08
+}
+
+Usuario -- UC01
+Pedro -- UC02
+Gustavo -- UC03
+Pedro -- UC03
+Gustavo -- UC02
+Usuario -- UC04
+Usuario -- UC05
+Rafa -- UC06
+Rafa -- UC07
+Usuario -- UC08
+
+UC03 ..> UC04 : <<include>>
+UC06 ..> UC04 : <<include>>
+UC02 ..> UC04 : <<extend>>
+@enduml

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gelo de Sabor — Controle de Estoque</title>
+<meta name="description" content="Controle de estoque de gelo de sabor: Pedro produz, Gustavo vende, Rafa administra.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login-view" class="login-wrap">
+  <div class="login-card">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M4 6l16 12"/><path d="M20 6L4 18"/><path d="M12 2l-2 3M12 2l2 3M12 22l-2-3M12 22l2-3"/></svg>
+      </span>
+      <div>
+        <h1>Gelo de Sabor</h1>
+        <p style="margin:0">Controle de estoque</p>
+      </div>
+    </div>
+
+    <p>Quem está usando? Escolha seu perfil e digite sua senha.</p>
+
+    <div class="user-list" role="group" aria-label="Usuários">
+      <button type="button" class="user-btn" data-user="pedro" id="btn-pedro">
+        <span class="avatar" aria-hidden="true">PE</span>
+        <span><strong>Pedro</strong><small>Produção</small></span>
+      </button>
+      <button type="button" class="user-btn" data-user="gustavo" id="btn-gustavo">
+        <span class="avatar" aria-hidden="true">GU</span>
+        <span><strong>Gustavo</strong><small>Venda</small></span>
+      </button>
+    </div>
+
+    <button type="button" class="link-btn" id="other-user-btn">Entrar com outro usuário</button>
+
+    <form id="login-form" novalidate>
+      <div class="field hidden" id="username-field">
+        <label for="username">Usuário</label>
+        <input id="username" name="username" type="text" autocomplete="username" placeholder="Digite o usuário">
+      </div>
+      <div class="field">
+        <label for="password">Senha</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Digite sua senha" required>
+      </div>
+      <p class="error-text hidden" id="login-error" role="alert"></p>
+      <button type="submit" class="btn btn-block" id="login-submit">Entrar</button>
+    </form>
+
+    <p class="footer-note">Login local por perfil, neste aparelho. Não é segurança de servidor: os dados ficam salvos neste dispositivo e podem ser sincronizados por exportação/importação.</p>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app-view" class="hidden">
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M4 6l16 12"/><path d="M20 6L4 18"/></svg>
+      </span>
+      <h1>Gelo de Sabor</h1>
+    </div>
+    <div class="user-chip">
+      <span>Logado como <strong id="current-user-name">—</strong></span>
+      <button type="button" class="btn btn-secondary" id="logout-btn">Sair</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Seções">
+    <button type="button" class="tab" data-tab="dashboard" id="tab-dashboard">Dashboard</button>
+    <button type="button" class="tab" data-tab="producao" id="tab-producao">Produção</button>
+    <button type="button" class="tab" data-tab="venda" id="tab-venda">Venda</button>
+    <button type="button" class="tab hidden" data-tab="admin" id="tab-admin">Admin</button>
+  </nav>
+
+  <main class="container" id="main-content">
+    <!-- Loading state (Rams: 4 estados de UX) -->
+    <div id="loading-state">
+      <div class="skeleton" style="height:28px;width:60%"></div>
+      <div class="skeleton" style="height:96px"></div>
+      <div class="skeleton" style="height:96px"></div>
+    </div>
+
+    <!-- ===== DASHBOARD ===== -->
+    <section id="section-dashboard" class="hidden" aria-label="Dashboard">
+      <h2>Dashboard</h2>
+      <p>Visão geral do estoque e do dia.</p>
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <div class="card">
+        <h2>Estoque por sabor</h2>
+        <p>Quantidade em unidades (por gelo). Estoque baixo: 10 unidades ou menos.</p>
+        <div class="stock-grid" id="stock-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>Preços do gelo</h2>
+        <p>Preço por unidade. Varejo até <span class="num" id="price-limit-label">30</span> unidades; atacado a partir de <span class="num" id="price-limit-label-2">31</span>. Pode ser alterado por qualquer usuário.</p>
+        <form id="price-form" novalidate>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="price-retail">Varejo (R$ por gelo)</label>
+              <input id="price-retail" type="number" min="0" step="0.01" inputmode="decimal" required>
+            </div>
+            <div class="field">
+              <label for="price-wholesale">Atacado (R$ por gelo)</label>
+              <input id="price-wholesale" type="number" min="0" step="0.01" inputmode="decimal" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="price-limit">Limite do varejo (unidades)</label>
+            <input id="price-limit" type="number" min="1" step="1" inputmode="numeric" required>
+          </div>
+          <button type="submit" class="btn">Salvar preços</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Últimas movimentações</h2>
+        <div id="recent-movements"></div>
+      </div>
+    </section>
+
+    <!-- ===== PRODUÇÃO ===== -->
+    <section id="section-producao" class="hidden" aria-label="Produção">
+      <h2>Registrar produção</h2>
+      <p>Produzir aumenta o estoque. Informe o sabor e a quantidade.</p>
+      <div class="card">
+        <form id="production-form" novalidate>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="prod-flavor">Sabor</label>
+              <select id="prod-flavor" required></select>
+            </div>
+            <div class="field">
+              <label for="prod-qty">Quantidade (unidades)</label>
+              <input id="prod-qty" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 50" required>
+            </div>
+          </div>
+          <p class="error-text hidden" id="prod-error" role="alert"></p>
+          <button type="submit" class="btn btn-block">Registrar produção</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Estoque atual</h2>
+        <div class="stock-grid" id="stock-grid-prod"></div>
+      </div>
+    </section>
+
+    <!-- ===== VENDA ===== -->
+    <section id="section-venda" class="hidden" aria-label="Venda">
+      <h2>Registrar venda</h2>
+      <p>Vender diminui o estoque. Não é possível vender mais do que há em estoque.</p>
+      <div class="card">
+        <form id="sale-form" novalidate>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="sale-flavor">Sabor</label>
+              <select id="sale-flavor" required></select>
+            </div>
+            <div class="field">
+              <label for="sale-qty">Quantidade (unidades)</label>
+              <input id="sale-qty" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 10" required>
+            </div>
+          </div>
+          <div class="preview" id="sale-preview" aria-live="polite">
+            <div class="row"><span>Preço unitário</span><span class="num" id="sale-unit-price">—</span></div>
+            <div class="row"><span>Tipo</span><span id="sale-price-type">—</span></div>
+            <div class="row"><span>Total</span><span class="num" id="sale-total">—</span></div>
+            <div class="row"><span>Estoque após a venda</span><span class="num" id="sale-stock-after">—</span></div>
+          </div>
+          <p class="error-text hidden" id="sale-error" role="alert"></p>
+          <button type="submit" class="btn btn-block" id="sale-submit">Registrar venda</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Estoque atual</h2>
+        <div class="stock-grid" id="stock-grid-sale"></div>
+      </div>
+    </section>
+
+    <!-- ===== ADMIN (Rafa) ===== -->
+    <section id="section-admin" class="hidden" aria-label="Admin">
+      <h2>Admin</h2>
+      <p>Relatórios, correção de estoque e sincronização. Visível somente para o Rafa.</p>
+
+      <div class="card">
+        <h2>Relatório — produzido x vendido x receita</h2>
+        <div class="field">
+          <label for="report-period">Período</label>
+          <select id="report-period">
+            <option value="today">Hoje</option>
+            <option value="7d">Últimos 7 dias</option>
+            <option value="all">Todo o período</option>
+          </select>
+        </div>
+        <div class="table-wrap" id="report-table-wrap"></div>
+      </div>
+
+      <div class="card">
+        <h2>Corrigir estoque</h2>
+        <p>Define o estoque absoluto de um sabor (ex.: após contagem do freezer). A correção fica registrada no histórico.</p>
+        <form id="correction-form" novalidate>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="corr-flavor">Sabor</label>
+              <select id="corr-flavor" required></select>
+            </div>
+            <div class="field">
+              <label for="corr-qty">Quantidade contada (unidades)</label>
+              <input id="corr-qty" type="number" min="0" step="1" inputmode="numeric" required>
+            </div>
+          </div>
+          <p class="error-text hidden" id="corr-error" role="alert"></p>
+          <button type="submit" class="btn btn-block">Aplicar correção</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Sincronizar entre aparelhos</h2>
+        <p>Os dados ficam neste aparelho. Exporte o arquivo e importe no outro aparelho para sincronizar.</p>
+        <div class="form-grid two">
+          <button type="button" class="btn btn-secondary" id="export-json-btn">Exportar JSON</button>
+          <button type="button" class="btn btn-secondary" id="export-csv-btn">Exportar CSV</button>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label for="import-file">Importar JSON</label>
+          <input id="import-file" type="file" accept="application/json,.json">
+        </div>
+        <p class="error-text hidden" id="import-error" role="alert"></p>
+      </div>
+
+      <div class="card">
+        <h2>Cadastrar sabor</h2>
+        <form id="flavor-form" novalidate>
+          <div class="field">
+            <label for="new-flavor">Nome do sabor</label>
+            <input id="new-flavor" type="text" placeholder="Ex.: Limão" required>
+          </div>
+          <button type="submit" class="btn">Adicionar sabor</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Histórico completo</h2>
+        <div id="full-history"></div>
+      </div>
+
+      <div class="card">
+        <h2>Zona de risco</h2>
+        <p>Apaga todos os movimentos e zera o estoque neste aparelho.</p>
+        <button type="button" class="btn btn-danger" id="reset-btn">Apagar todos os dados</button>
+      </div>
+    </section>
+  </main>
+
+  <p class="footer-note">Gelo de Sabor — dados salvos localmente neste aparelho (localStorage). O estoque compartilhado em tempo real vive no aplicativo do Muse.</p>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

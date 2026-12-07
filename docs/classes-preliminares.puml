@@ -1,0 +1,91 @@
+@startuml
+skinparam linetype polyline
+
+class Usuario {
+  - id: UUID
+  - nome: String
+  - nomeUsuario: String
+  - senhaHash: String
+  - admin: Boolean
+}
+
+class Pedro {
+  - telaInicial: String
+}
+
+class Gustavo {
+  - telaInicial: String
+}
+
+class Rafa {
+  - nivelAcesso: String
+}
+
+class Sabor {
+  - id: UUID
+  - nome: String
+  - ativo: Boolean
+}
+
+class Estoque {
+  - id: UUID
+  - quantidade: Integer
+  - estoqueBaixoEm: Integer
+}
+
+class Preco {
+  - id: UUID
+  - varejo: Decimal
+  - atacado: Decimal
+  - limiteVarejo: Integer
+}
+
+class MovimentacaoEstoque {
+  - id: UUID
+  - tipo: String
+  - quantidade: Integer
+  - precoUnitario: Decimal
+  - total: Decimal
+  - dataHora: DateTime
+}
+
+class Producao {
+  - id: UUID
+  - quantidade: Integer
+  - dataHora: DateTime
+}
+
+class Venda {
+  - id: UUID
+  - quantidade: Integer
+  - precoUnitario: Decimal
+  - total: Decimal
+  - dataHora: DateTime
+}
+
+class Relatorio {
+  - id: UUID
+  - periodoInicio: Date
+  - periodoFim: Date
+  - produzido: Integer
+  - vendido: Integer
+  - receita: Decimal
+}
+
+Pedro --|> Usuario
+Gustavo --|> Usuario
+Rafa --|> Usuario
+
+Sabor "1" -- "1" Estoque : possui
+Estoque "1" -- "1" Preco : precificado por
+
+Usuario "1" -- "0..*" MovimentacaoEstoque : registra
+MovimentacaoEstoque "0..*" --> "1" Sabor : refere-se a
+Producao --|> MovimentacaoEstoque
+Venda --|> MovimentacaoEstoque
+
+Usuario "1" -- "0..*" Producao : registra
+Usuario "1" -- "0..*" Venda : registra
+Rafa "1" -- "0..*" Relatorio : gera
+Relatorio "0..*" --> "1" Sabor : agrega
+@enduml

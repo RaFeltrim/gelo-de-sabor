@@ -1,0 +1,25 @@
+@startuml
+left to right direction
+skinparam linetype polyline
+
+package "Gelo de Sabor" {
+  component "Interface Web" as InterfaceWeb
+  component "Autenticação e Perfis" as Autenticacao
+  component "Catálogo de Sabores e Estoque" as CatalogoEstoque
+  component "Produção e Vendas" as ProducaoVendas
+  component "Relatórios e Sincronização" as Relatorios
+  component "Armazenamento Local" as Armazenamento
+}
+
+InterfaceWeb ..> Autenticacao : autentica usuário
+InterfaceWeb ..> CatalogoEstoque : consulta estoque
+InterfaceWeb ..> ProducaoVendas : registra produção e venda
+InterfaceWeb ..> Relatorios : gera relatórios e exporta
+
+ProducaoVendas ..> CatalogoEstoque : soma e subtrai estoque
+ProducaoVendas ..> Autenticacao : identifica quem registrou
+Relatorios ..> CatalogoEstoque : lê estoque atual
+Relatorios ..> ProducaoVendas : lê movimentações
+CatalogoEstoque ..> Armazenamento : persiste estoque e preços
+ProducaoVendas ..> Armazenamento : persiste movimentações
+@enduml
