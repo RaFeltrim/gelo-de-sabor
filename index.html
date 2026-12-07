@@ -53,7 +53,7 @@
       <button type="submit" class="btn btn-block" id="login-submit">Entrar</button>
     </form>
 
-    <p class="footer-note">Login local por perfil, neste aparelho. Não é segurança de servidor: os dados ficam salvos neste dispositivo e podem ser sincronizados por exportação/importação.</p>
+    <p class="footer-note">Login por perfil com senha. Os dados ficam no banco compartilhado (Supabase) e atualizam em tempo real nos aparelhos conectados. Sem conexão, o app usa os dados salvos neste aparelho e sincroniza depois.</p>
   </div>
 </div>
 
@@ -67,6 +67,7 @@
       <h1>Gelo de Sabor</h1>
     </div>
     <div class="user-chip">
+      <span id="sync-status" class="sync-status">Sincronizando…</span>
       <span>Logado como <strong id="current-user-name">—</strong></span>
       <button type="button" class="btn btn-secondary" id="logout-btn">Sair</button>
     </div>
@@ -260,11 +261,12 @@
     </section>
   </main>
 
-  <p class="footer-note">Gelo de Sabor — dados salvos localmente neste aparelho (localStorage). O estoque compartilhado em tempo real vive no aplicativo do Muse.</p>
+  <p class="footer-note">Gelo de Sabor — estoque compartilhado em tempo real (Supabase). Sem conexão, os dados ficam neste aparelho (localStorage) e os movimentos são enviados quando a conexão voltar.</p>
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="app.js" defer></script>
 </body>
 </html>

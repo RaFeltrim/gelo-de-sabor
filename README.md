@@ -2,9 +2,9 @@
 
 Sistema de controle de estoque de gelo de sabor: **Pedro produz, Gustavo vende, Rafa administra.**
 
-Site estático publicado no GitHub Pages. Sem backend e sem banco de dados no servidor: os dados ficam salvos no aparelho de quem usa (localStorage), com exportação e importação para sincronizar entre aparelhos.
+Site publicado no Vercel, com banco de dados compartilhado no Supabase (tempo real). Uma venda feita no celular do Gustavo atualiza o celular do Pedro na hora, e vice-versa.
 
-**Site:** https://rafeltrim.github.io/gelo-de-sabor/
+**Site:** (link do Vercel — preencher após o deploy)
 
 ---
 
@@ -35,7 +35,8 @@ Pedro e Gustavo veem as mesmas três telas — Dashboard (principal, com estatí
 3. Digite sua senha e toque em Entrar.
 4. No Dashboard, veja o estoque por sabor, o que foi produzido e vendido hoje e a receita do dia.
 5. Em Produção, registre a fabricação. Em Venda, registre a venda — o preço e o total aparecem antes de confirmar.
-6. Para sincronizar entre aparelhos, use Exportar JSON em um aparelho e Importar JSON no outro (aba Admin).
+6. O estoque é compartilhado: uma venda ou produção em um aparelho aparece nos outros em tempo real. Exportar/Importar JSON (aba Admin) serve como backup.
+7. Sem conexão, o app usa os dados salvos no aparelho e envia os movimentos pendentes quando a conexão voltar.
 
 ## Login e segurança — leia com atenção
 
@@ -44,14 +45,27 @@ Pedro e Gustavo veem as mesmas três telas — Dashboard (principal, com estatí
 - As senhas são de conhecimento apenas de cada usuário. Se uma senha for esquecida, o Rafa define uma nova e atualiza o hash correspondente em `app.js`.
 - Quem tiver o link do site consegue abrir a tela de login, mas sem a senha não entra na conta de outra pessoa — ainda assim, este não é um sistema com autenticação de servidor. Não use para dados sensíveis.
 
-## Limitação importante — GitHub Pages é estático
+## Tempo real — Supabase
 
-O GitHub Pages não tem backend compartilhado. Isso significa:
+- Projeto Supabase `gelo-de-sabor` (Free, região São Paulo — `sa-east-1`).
+- Tabelas: `flavors` (id, name, stock), `movements` (id, flavor_id, type, qty, unit_price_cents, total_cents, user_name, created_at) e `settings` (id, retail_cents, wholesale_cents, wholesale_min_qty).
+- O app assina o Realtime nas três tabelas: qualquer produção, venda ou mudança de preço recarrega a tela de todos os aparelhos conectados.
+- No banco, `movements.type` aceita só `production` e `sale` (check constraint). Por isso a **correção de estoque não gera linha de movimento no banco**: ela só atualiza o estoque do sabor e fica registrada no histórico local do aparelho que fez a correção — correção é ajuste de contagem, não produção nem venda, e não pode inflar o relatório de produzidos/vendidos.
+- Sem conexão, o app usa o localStorage do aparelho e enfileira os movimentos; ao reconectar, tenta enviar a fila pendente (uma venda pendente maior que o estoque atual é descartada, com aviso).
 
-- Uma venda feita no celular do Gustavo **não** atualiza o celular do Pedro em tempo real.
-- Cada aparelho tem sua própria cópia dos dados.
-- Para manter os aparelhos sincronizados, exporte o JSON em um aparelho e importe no outro, com frequência.
-- O estoque compartilhado em tempo real vive no aplicativo do Muse (Controle de Estoque — Gelo de Sabor), que tem banco de dados. A versão do GitHub Pages é o site público/documentado do sistema.
+## Segurança — leia com atenção (RLS desligado)
+
+- As tabelas foram criadas **SEM Row Level Security (RLS)**. Com RLS desligado, a chave anon (pública, do cliente) consegue ler e escrever em todas as tabelas. Qualquer pessoa com o link do site e a chave anon consegue ver e alterar os dados.
+- Por isso: **não guarde dados sensíveis neste banco**. O login por perfil (hash SHA-256) é um bloqueio de perfil, não autenticação de servidor.
+- O próximo passo de segurança é ativar o RLS no Supabase e criar políticas (ex.: só permitir leitura/escrita autenticada), e depois trocar o login por perfil pelo Supabase Auth.
+- A chave `service_role` **nunca** vai para o frontend nem para o repositório. O app usa só a chave anon, e as variáveis `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` estão configuradas no projeto Vercel.
+
+## Publicação (Vercel)
+
+- Projeto Vercel criado a partir do repositório `RaFeltrim/gelo-de-sabor`, branch `main`.
+- Não há passo de build: `index.html`, `app.js` e `styles.css` são servidos como estão.
+- Variáveis de ambiente no Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (só a chave anon — nunca a service_role).
+- O código-fonte também está no GitHub e pode ser servido pelo GitHub Pages (`https://rafeltrim.github.io/gelo-de-sabor/`), mas a versão do Pages usa os mesmos arquivos e o mesmo banco Supabase — o tempo real funciona lá também, desde que o Supabase esteja configurado.
 
 ## Estrutura do repositório
 
@@ -86,11 +100,12 @@ A modelagem segue o processo da disciplina SSC0124 — Análise e Projeto Orient
 
 A interface segue a skill `ui-ux-rams-auditor` do `feltrim-agents-onion-private` (Regra 50): tokens escuros zinco/carbono (`#09090b`, `#121215`, `#18181b`), acento `#3b82f6`, sem gradientes roxo/índigo/magenta, sem sombras difusas, sem emojis como ícones (somente SVG de traço fino), `tabular-nums` em todos os números e preços, contraste WCAG 2.1 AA, alvos de toque de no mínimo 44px e os 4 estados de UX (loading, empty, error com retry, success). Meta de auditoria: Rams >= 80/100, zero violações anti-slop críticas.
 
-## Publicação (GitHub Pages)
+## Publicação (Vercel)
 
-- Branch: `main`, pasta: raiz (`/`).
-- O site é servido em https://rafeltrim.github.io/gelo-de-sabor/
+- Projeto Vercel criado a partir do repositório `RaFeltrim/gelo-de-sabor`, branch `main`.
 - Não há passo de build: `index.html`, `app.js` e `styles.css` são servidos como estão.
+- Variáveis de ambiente no Vercel: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (só a chave anon — nunca a service_role).
+- O código-fonte também está no GitHub e pode ser servido pelo GitHub Pages (`https://rafeltrim.github.io/gelo-de-sabor/`), mas a versão do Pages usa os mesmos arquivos e o mesmo banco Supabase — o tempo real funciona lá também, desde que o Supabase esteja configurado.
 
 ## Licença
 
