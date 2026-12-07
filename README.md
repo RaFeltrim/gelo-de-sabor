@@ -4,7 +4,7 @@ Sistema de controle de estoque de gelo de sabor: **Pedro produz, Gustavo vende, 
 
 Site publicado no Vercel, com banco de dados compartilhado no Supabase (tempo real). Uma venda feita no celular do Gustavo atualiza o celular do Pedro na hora, e vice-versa.
 
-**Site:** (link do Vercel — preencher após o deploy)
+**Site:** https://gelo-de-sabor.vercel.app/
 
 ---
 
