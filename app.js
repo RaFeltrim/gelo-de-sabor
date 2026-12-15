@@ -9,10 +9,9 @@
  *   hora no celular do Pedro.
  * - A chave usada aqui é a ANON (pública, do cliente). Ela NÃO é um
  *   segredo de servidor: nunca use a service_role no frontend.
- * - ATENÇÃO (RLS): as tabelas foram criadas SEM Row Level Security.
- *   Com RLS desligado, qualquer pessoa com a URL e a chave anon
- *   consegue ler e escrever nas tabelas. Não guarde dados sensíveis
- *   aqui. Ativar RLS com políticas é o próximo passo de segurança.
+ * - RLS: as 3 tabelas têm Row Level Security com políticas só para
+ *   usuários autenticados (Supabase Auth). Sem login, a chave anon
+ *   não lê nem escreve nada. SQL em supabase/rls.sql.
  * - Tipos no banco: movements.type aceita só 'production' e 'sale'
  *   (check constraint). Correção de estoque NÃO gera linha de
  *   movimento no banco: ela só atualiza o estoque do sabor e fica
@@ -21,8 +20,8 @@
  * - Fallback offline: sem conexão, o app usa o localStorage deste
  *   aparelho e enfileira os movimentos; quando voltar a conectar,
  *   tenta enviar a fila pendente ao Supabase.
- * - Login: bloqueio por perfil. As senhas NUNCA estão neste arquivo:
- *   apenas hashes SHA-256 são comparados.
+ * - Login: Supabase Auth (e-mail interno por perfil + senha). Nenhuma
+ *   senha nem hash neste arquivo; a sessão fica salva no aparelho.
  */
 
 'use strict';
@@ -41,34 +40,47 @@ var LOW_STOCK = 10;
 
 var DEFAULT_FLAVORS = ['Morango', 'Melancia', 'Maracujá', 'Coco', 'Maçã Verde'];
 
-/* Somente hashes SHA-256. Nenhuma senha em texto claro neste arquivo. */
+/* Perfis e seus e-mails internos no Supabase Auth (criados no dashboard). */
 var USERS = {
   pedro: {
     name: 'Pedro',
-    hash: '3b97fe1d85906eb95ef47622c57fb298765d1b0af4e6366cd315782aafab82bd',
+    email: 'pedro@gelo-de-sabor.com.br',
     defaultTab: 'producao',
     admin: false
   },
   gustavo: {
     name: 'Gustavo',
-    hash: '19c2981f1984eac64f2de785e40557c01395c1c5becdfe5e610cee45c1fbcb10',
+    email: 'gustavo@gelo-de-sabor.com.br',
     defaultTab: 'venda',
     admin: false
   },
   rafa: {
     name: 'Rafa',
-    hash: 'd4bef824b315fc6089c2ed42ff3ad5326d5fb7ac66d4ac575cb37365b9bc779e',
+    email: 'rafael@gelo-de-sabor.com.br',
     defaultTab: 'dashboard',
     admin: true
   },
   /* Apelido do admin: "Rafael" entra na mesma conta que "Rafa". */
   rafael: {
     name: 'Rafael',
-    hash: 'd4bef824b315fc6089c2ed42ff3ad5326d5fb7ac66d4ac575cb37365b9bc779e',
+    email: 'rafael@gelo-de-sabor.com.br',
     defaultTab: 'dashboard',
     admin: true
   }
 };
+
+function normalizeUsername(username) {
+  return String(username || '').trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+}
+
+function userKeyForEmail(email) {
+  var keys = Object.keys(USERS);
+  for (var i = 0; i < keys.length; i++) {
+    if (USERS[keys[i]].email === email) return keys[i];
+  }
+  return null;
+}
 
 /* ---------- Funções puras (testáveis) ---------- */
 
@@ -89,17 +101,6 @@ function localDateKey(date) {
 function formatDateTime(iso) {
   var d = new Date(iso);
   return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function sha256Hex(text) {
-  var cryptoObj = (typeof window !== 'undefined' && window.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto);
-  if (!cryptoObj || !cryptoObj.subtle) return Promise.reject(new Error('SHA-256 indisponível neste navegador.'));
-  var data = new TextEncoder().encode(text);
-  return cryptoObj.subtle.digest('SHA-256', data).then(function (buffer) {
-    return Array.from(new Uint8Array(buffer)).map(function (b) {
-      return b.toString(16).padStart(2, '0');
-    }).join('');
-  });
 }
 
 function defaultState() {
@@ -156,7 +157,7 @@ function dbMovementToApp(row, flavorNameById) {
 
 /* Exporta as funções puras para testes em Node (sem tocar no DOM). */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { unitPriceFor: unitPriceFor, formatBRL: formatBRL, localDateKey: localDateKey, totalStock: totalStock, movementsInPeriod: movementsInPeriod, defaultState: defaultState, sha256Hex: sha256Hex, dbTypeToApp: dbTypeToApp, appTypeToDb: appTypeToDb, dbMovementToApp: dbMovementToApp };
+  module.exports = { unitPriceFor: unitPriceFor, formatBRL: formatBRL, localDateKey: localDateKey, totalStock: totalStock, movementsInPeriod: movementsInPeriod, defaultState: defaultState, normalizeUsername: normalizeUsername, userKeyForEmail: userKeyForEmail, dbTypeToApp: dbTypeToApp, appTypeToDb: appTypeToDb, dbMovementToApp: dbMovementToApp };
 }
 
 /* ---------- Estado ---------- */
@@ -169,6 +170,7 @@ var online = false; /* true quando o Supabase é a fonte da verdade */
 var sb = null; /* cliente Supabase, ou null se a lib não carregou */
 var reloadTimer = null;
 var retryTimer = null;
+var realtimeSubscribed = false;
 
 if (typeof window !== 'undefined' && window.supabase && window.supabase.createClient) {
   try {
@@ -263,7 +265,8 @@ function scheduleReload() {
 }
 
 function subscribeRealtime() {
-  if (!sb) return;
+  if (!sb || realtimeSubscribed) return;
+  realtimeSubscribed = true;
   try {
     sb.channel('gelo-de-sabor')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'flavors' }, scheduleReload)
@@ -472,16 +475,26 @@ function showOtherUser() {
 }
 
 function doLogin(username, password) {
-  var key = String(username || '').trim().toLowerCase();
+  var key = normalizeUsername(username);
   var user = USERS[key];
   if (!user) return Promise.resolve({ ok: false, error: 'Usuário não encontrado.' });
   if (!password) return Promise.resolve({ ok: false, error: 'Digite a senha.' });
-  return sha256Hex(password).then(function (hash) {
-    if (hash !== user.hash) return { ok: false, error: 'Senha incorreta. Tente novamente.' };
-    return { ok: true, user: user, key: key };
-  }).catch(function () {
-    return { ok: false, error: 'Não foi possível verificar a senha neste navegador.' };
-  });
+  if (!sb || !sb.auth) {
+    return Promise.resolve({ ok: false, error: 'Sem conexão para entrar. Conecte à internet e tente de novo.' });
+  }
+  return sb.auth.signInWithPassword({ email: user.email, password: password })
+    .then(function (res) {
+      if (res.error) {
+        var msg = /invalid login credentials/i.test(res.error.message || '')
+          ? 'Senha incorreta. Tente novamente.'
+          : 'Não foi possível entrar agora. Tente novamente.';
+        return { ok: false, error: msg };
+      }
+      return { ok: true, user: user, key: key };
+    })
+    .catch(function () {
+      return { ok: false, error: 'Sem conexão para entrar. Conecte à internet e tente de novo.' };
+    });
 }
 
 function enterApp(user, key) {
@@ -493,10 +506,13 @@ function enterApp(user, key) {
   $('tab-admin').classList.toggle('hidden', !user.admin);
   showTab(user.defaultTab);
   renderAll();
+  startOnline();
 }
 
 function logout() {
   currentUser = null;
+  online = false;
+  if (sb && sb.auth) sb.auth.signOut().catch(function () { /* sessão local já limpa */ });
   try { sessionStorage.removeItem('gelo-de-sabor-user'); } catch (e) { /* sem sessão */ }
   $('app-view').classList.add('hidden');
   $('login-view').classList.remove('hidden');
@@ -882,6 +898,24 @@ function goOnline() {
   });
 }
 
+/* Só conecta depois do login: com RLS, anon não lê as tabelas e uma
+ * carga vazia apagaria o cache local. */
+function startOnline() {
+  if (!sb) { setSyncStatus('offline'); return; }
+  setSyncStatus('syncing');
+  goOnline().then(function (ok) {
+    if (ok) { renderAll(); return; }
+    online = false;
+    setSyncStatus('offline');
+    renderAll();
+    toast('Sem conexão com o banco — usando dados salvos neste aparelho.', 'info');
+  }).catch(function () {
+    online = false;
+    setSyncStatus('offline');
+    renderAll();
+  });
+}
+
 function init() {
   state = loadState();
   setSyncStatus('syncing');
@@ -1076,28 +1110,21 @@ function init() {
     }
   });
 
-  /* Conecta ao Supabase; sem conexão, usa o cache local e tenta de novo. */
-  if (sb) {
-    goOnline().then(function (ok) {
-      if (ok) {
-        renderAll();
-      } else {
-        online = false;
-        setSyncStatus('offline');
-        renderAll();
-        toast('Sem conexão com o banco — usando dados salvos neste aparelho.', 'info');
-      }
+  /* Restaura a sessão do Supabase Auth salva no aparelho; sem sessão,
+   * fica na tela de login (nada é lido do banco antes de entrar). */
+  setSelectedUser('pedro');
+  if (sb && sb.auth) {
+    sb.auth.getSession().then(function (res) {
+      var session = res && res.data ? res.data.session : null;
+      var email = session && session.user ? session.user.email : null;
+      var key = email ? userKeyForEmail(email) : null;
       $('loading-state').classList.add('hidden');
-      restoreSession();
+      if (key) enterApp(USERS[key], key);
     }).catch(function () {
-      online = false;
-      setSyncStatus('offline');
       $('loading-state').classList.add('hidden');
-      renderAll();
-      restoreSession();
     });
     retryTimer = setInterval(function () {
-      if (!online && sb) {
+      if (currentUser && !online && sb) {
         goOnline().then(function (ok) {
           if (ok) { renderAll(); toast('Conexão com o banco restabelecida — dados sincronizados.', 'success'); }
         }).catch(function () { /* continua offline */ });
@@ -1107,17 +1134,6 @@ function init() {
     setSyncStatus('offline');
     $('loading-state').classList.add('hidden');
     renderAll();
-    restoreSession();
-  }
-
-  function restoreSession() {
-    var savedUser = null;
-    try { savedUser = sessionStorage.getItem('gelo-de-sabor-user'); } catch (e) { /* sem sessão */ }
-    if (savedUser && USERS[savedUser]) {
-      enterApp(USERS[savedUser], savedUser);
-    } else {
-      setSelectedUser('pedro');
-    }
   }
 }
 
