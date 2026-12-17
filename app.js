@@ -44,26 +44,26 @@ var DEFAULT_FLAVORS = ['Morango', 'Melancia', 'Maracujá', 'Coco', 'Maçã Verde
 var USERS = {
   pedro: {
     name: 'Pedro',
-    email: 'pedro@gelo-de-sabor.com.br',
+    email: 'pedro@gelodesabor.com.br',
     defaultTab: 'producao',
     admin: false
   },
   gustavo: {
     name: 'Gustavo',
-    email: 'gustavo@gelo-de-sabor.com.br',
+    email: 'gustavo@gelodesabor.com.br',
     defaultTab: 'venda',
     admin: false
   },
   rafa: {
     name: 'Rafa',
-    email: 'rafael@gelo-de-sabor.com.br',
+    email: 'rafael@gelodesabor.com.br',
     defaultTab: 'dashboard',
     admin: true
   },
   /* Apelido do admin: "Rafael" entra na mesma conta que "Rafa". */
   rafael: {
     name: 'Rafael',
-    email: 'rafael@gelo-de-sabor.com.br',
+    email: 'rafael@gelodesabor.com.br',
     defaultTab: 'dashboard',
     admin: true
   }
